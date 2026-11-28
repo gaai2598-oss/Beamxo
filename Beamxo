@@ -1,0 +1,382 @@
+
+--==================================================
+-- NEON CONTROL PRO | ALL IN ONE
+-- Roblox LocalScript
+--==================================================
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
+
+-- CONFIG
+local Config = {
+    Smoothness = 0.16,
+    MaxDistance = 150,
+    AIMBOT = false,
+    ESP = false,
+    LockedNPC = nil,
+    Theme = "PURPLE"
+}
+
+-- THEMES
+local Themes = {
+    PURPLE = Color3.fromRGB(145,70,255),
+    RED = Color3.fromRGB(255,55,75),
+    BLUE = Color3.fromRGB(40,160,255),
+    GREEN = Color3.fromRGB(45,220,120)
+}
+
+local Accent = Themes.PURPLE
+
+-- GUI
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "NeonControlPRO"
+Gui.ResetOnSpawn = false
+Gui.Parent = PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(300,300)
+Main.Position = UDim2.new(0.5,-150,0.5,-150)
+Main.BackgroundColor3 = Color3.fromRGB(15,15,23)
+Main.BorderSizePixel = 0
+Main.Parent = Gui
+
+Instance.new("UICorner",Main).CornerRadius =
+    UDim.new(0,14)
+
+local Stroke = Instance.new("UIStroke",Main)
+Stroke.Color = Accent
+Stroke.Thickness = 2
+
+-- HEADER
+local Header = Instance.new("TextLabel")
+Header.Size = UDim2.new(1,-80,0,45)
+Header.Position = UDim2.fromOffset(12,5)
+Header.BackgroundTransparency = 1
+Header.Text = "✦ NEON CONTROL PRO"
+Header.TextColor3 = Color3.new(1,1,1)
+Header.Font = Enum.Font.GothamBold
+Header.TextSize = 17
+Header.TextXAlignment = Enum.TextXAlignment.Left
+Header.Parent = Main
+
+-- BUTTON CREATOR
+local function Button(text,y)
+    local B = Instance.new("TextButton")
+    B.Size = UDim2.new(1,-30,0,40)
+    B.Position = UDim2.fromOffset(15,y)
+    B.BackgroundColor3 = Color3.fromRGB(30,28,40)
+    B.Text = text
+    B.TextColor3 = Color3.new(1,1,1)
+    B.Font = Enum.Font.GothamBold
+    B.TextSize = 13
+    B.AutoButtonColor = false
+    B.Parent = Main
+
+    Instance.new("UICorner",B).CornerRadius =
+        UDim.new(0,8)
+
+    return B
+end
+
+local function UpdateButton(B,name,state)
+    B.Text = name.." : "..(state and "ON" or "OFF")
+    B.BackgroundColor3 = state and Accent or
+        Color3.fromRGB(30,28,40)
+end
+
+-- TARGET INFO
+local Info = Instance.new("TextLabel")
+Info.Size = UDim2.new(1,-30,0,30)
+Info.Position = UDim2.fromOffset(15,45)
+Info.BackgroundTransparency = 1
+Info.Text = "TARGET : NONE"
+Info.TextColor3 = Accent
+Info.Font = Enum.Font.GothamBold
+Info.TextSize = 12
+Info.Parent = Main
+
+-- BUTTONS
+local AimButton = Button("AIMBOT : OFF",85)
+local ESPButton = Button("ESP : OFF",132)
+local TargetButton = Button("FIND NEAREST NPC",179)
+local ThemeButton = Button("THEME : PURPLE",226)
+
+-- NPC FUNCTIONS
+local function IsValidNPC(Model)
+    if not Model:IsA("Model") then
+        return false
+    end
+
+    if Model == Player.Character then
+        return false
+    end
+
+    local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+    local Root = Model:FindFirstChild("HumanoidRootPart")
+
+    return Humanoid and Root and Humanoid.Health > 0
+end
+
+local function FindNearestNPC()
+    local Character = Player.Character
+    local MyRoot = Character and
+        Character:FindFirstChild("HumanoidRootPart")
+
+    if not MyRoot then return nil end
+
+    local Nearest = nil
+    local Distance = Config.MaxDistance
+
+    for _,Model in ipairs(workspace:GetDescendants()) do
+        if IsValidNPC(Model) then
+            local Root = Model:FindFirstChild("HumanoidRootPart")
+            local Dist = (Root.Position-MyRoot.Position).Magnitude
+
+            if Dist < Distance then
+                Distance = Dist
+                Nearest = Model
+            end
+        end
+    end
+
+    return Nearest
+end
+
+-- ESP
+local function UpdateESP()
+    for _,Model in ipairs(workspace:GetDescendants()) do
+        if IsValidNPC(Model) then
+            local Highlight = Model:FindFirstChild("NeonESP")
+
+            if Config.ESP then
+                if not Highlight then
+                    Highlight = Instance.new("Highlight")
+                    Highlight.Name = "NeonESP"
+                    Highlight.FillColor = Accent
+                    Highlight.OutlineColor = Color3.new(1,1,1)
+                    Highlight.FillTransparency = 0.65
+                    Highlight.Parent = Model
+                end
+
+                Highlight.FillColor = Accent
+            elseif Highlight then
+                Highlight:Destroy()
+            end
+        end
+    end
+end
+
+-- AIMBOT TOGGLE
+AimButton.MouseButton1Click:Connect(function()
+    Config.AIMBOT = not Config.AIMBOT
+
+    if Config.AIMBOT and not Config.LockedNPC then
+        Config.LockedNPC = FindNearestNPC()
+    end
+
+    if not Config.AIMBOT then
+        Config.LockedNPC = nil
+    end
+
+    UpdateButton(AimButton,"AIMBOT",Config.AIMBOT)
+end)
+
+-- ESP TOGGLE
+ESPButton.MouseButton1Click:Connect(function()
+    Config.ESP = not Config.ESP
+    UpdateButton(ESPButton,"ESP",Config.ESP)
+    UpdateESP()
+end)
+
+-- FIND TARGET
+TargetButton.MouseButton1Click:Connect(function()
+    Config.LockedNPC = FindNearestNPC()
+
+    if Config.LockedNPC then
+        Info.Text = "TARGET : "..Config.LockedNPC.Name
+    else
+        Info.Text = "TARGET : NONE"
+    end
+end)
+
+-- THEME SWITCH
+local ThemeNames = {"PURPLE","RED","BLUE","GREEN"}
+local ThemeIndex = 1
+
+ThemeButton.MouseButton1Click:Connect(function()
+    ThemeIndex = ThemeIndex % #ThemeNames + 1
+    Config.Theme = ThemeNames[ThemeIndex]
+    Accent = Themes[Config.Theme]
+
+    Stroke.Color = Accent
+    Info.TextColor3 = Accent
+    ThemeButton.Text = "THEME : "..Config.Theme
+
+    UpdateButton(AimButton,"AIMBOT",Config.AIMBOT)
+    UpdateButton(ESPButton,"ESP",Config.ESP)
+    UpdateESP()
+end)
+
+-- CAMERA LOCK
+-- สำหรับ NPC ในเกมของคุณเอง
+RunService:BindToRenderStep(
+    "NeonCameraLock",
+    Enum.RenderPriority.Camera.Value + 1,
+    function()
+        if not Config.AIMBOT then return end
+
+        local NPC = Config.LockedNPC
+
+        if not NPC or not IsValidNPC(NPC) then
+            Config.LockedNPC = FindNearestNPC()
+            NPC = Config.LockedNPC
+        end
+
+        if NPC then
+            local Root = NPC:FindFirstChild("HumanoidRootPart")
+
+            local Goal = CFrame.lookAt(
+                Camera.CFrame.Position,
+                Root.Position
+            )
+
+            Camera.CFrame = Camera.CFrame:Lerp(
+                Goal,
+                Config.Smoothness
+            )
+
+            Info.Text = "TARGET : "..NPC.Name
+        else
+            Info.Text = "TARGET : NONE"
+        end
+    end
+)
+
+-- CLOSE BUTTON
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.fromOffset(30,30)
+Close.Position = UDim2.new(1,-38,0,10)
+Close.Text = "×"
+Close.TextSize = 22
+Close.TextColor3 = Color3.new(1,1,1)
+Close.BackgroundColor3 = Color3.fromRGB(60,35,45)
+Close.Parent = Main
+
+Instance.new("UICorner",Close).CornerRadius =
+    UDim.new(0,7)
+
+-- MINIMIZE
+local Minimize = Instance.new("TextButton")
+Minimize.Size = UDim2.fromOffset(30,30)
+Minimize.Position = UDim2.new(1,-75,0,10)
+Minimize.Text = "−"
+Minimize.TextSize = 22
+Minimize.TextColor3 = Color3.new(1,1,1)
+Minimize.BackgroundColor3 = Color3.fromRGB(40,35,55)
+Minimize.Parent = Main
+
+Instance.new("UICorner",Minimize).CornerRadius =
+    UDim.new(0,7)
+
+local Minimized = false
+
+Minimize.MouseButton1Click:Connect(function()
+    Minimized = not Minimized
+
+    for _,Object in ipairs(Main:GetChildren()) do
+        if Object:IsA("TextButton") or
+            Object:IsA("TextLabel") then
+
+            if Object ~= Header and
+                Object ~= Minimize and
+                Object ~= Close then
+
+                Object.Visible = not Minimized
+            end
+        end
+    end
+
+    TweenService:Create(Main,
+        TweenInfo.new(0.25,Enum.EasingStyle.Back),{
+            Size = Minimized and
+                UDim2.fromOffset(300,50) or
+                UDim2.fromOffset(300,300)
+        }):Play()
+end)
+
+-- DRAGGABLE
+local Dragging = false
+local DragStart
+local StartPosition
+
+Header.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1
+    or Input.UserInputType == Enum.UserInputType.Touch then
+
+        Dragging = true
+        DragStart = Input.Position
+        StartPosition = Main.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(Input)
+    if Dragging and (
+        Input.UserInputType == Enum.UserInputType.MouseMovement
+        or Input.UserInputType == Enum.UserInputType.Touch
+    ) then
+
+        local Delta = Input.Position-DragStart
+
+        Main.Position = UDim2.new(
+            StartPosition.X.Scale,
+            StartPosition.X.Offset+Delta.X,
+            StartPosition.Y.Scale,
+            StartPosition.Y.Offset+Delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1
+    or Input.UserInputType == Enum.UserInputType.Touch then
+        Dragging = false
+    end
+end)
+
+-- CLOSE ANIMATION
+Close.MouseButton1Click:Connect(function()
+    RunService:UnbindFromRenderStep("NeonCameraLock")
+
+    Config.AIMBOT = false
+    Config.ESP = false
+    UpdateESP()
+
+    local Tween = TweenService:Create(
+        Main,
+        TweenInfo.new(0.3,Enum.EasingStyle.Back,
+            Enum.EasingDirection.In),
+        {Size = UDim2.fromOffset(0,0)}
+    )
+
+    Tween:Play()
+    Tween.Completed:Wait()
+    Gui:Destroy()
+end)
+
+-- OPEN ANIMATION
+Main.Size = UDim2.fromOffset(0,0)
+
+TweenService:Create(
+    Main,
+    TweenInfo.new(0.45,Enum.EasingStyle.Back,
+        Enum.EasingDirection.Out),
+    {Size = UDim2.fromOffset(300,300)}
+):Play()
+
+print("NEON CONTROL PRO LOADED")
