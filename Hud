@@ -1,0 +1,158 @@
+
+--========================================
+-- LAST STOP ITEM ESP
+-- Workspace.Items
+--========================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+local ItemFolder = workspace:WaitForChild("Items")
+
+local Settings = {
+    Enabled = false,
+    ShowName = true,
+    ShowDistance = true,
+    MaxDistance = 500,
+    Color = Color3.fromRGB(40,160,255)
+}
+
+local TrackedItems = {}
+
+local function GetPart(Item)
+    if Item:IsA("BasePart") then
+        return Item
+    end
+
+    if Item:IsA("Model") then
+        return Item.PrimaryPart
+            or Item:FindFirstChildWhichIsA("BasePart",true)
+    end
+
+    return nil
+end
+
+local function AddItem(Item)
+    if TrackedItems[Item] then return end
+
+    local Part = GetPart(Item)
+    if not Part then return end
+
+    local Highlight = Instance.new("Highlight")
+    Highlight.Name = "LastStopItemESP"
+    Highlight.Adornee = Item
+    Highlight.FillColor = Settings.Color
+    Highlight.OutlineColor = Color3.new(1,1,1)
+    Highlight.FillTransparency = 0.65
+    Highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    Highlight.Parent = Item
+
+    local Billboard = Instance.new("BillboardGui")
+    Billboard.Name = "ItemInfo"
+    Billboard.Adornee = Part
+    Billboard.Size = UDim2.fromOffset(160,35)
+    Billboard.StudsOffset = Vector3.new(0,2,0)
+    Billboard.AlwaysOnTop = true
+    Billboard.Parent = Part
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.fromScale(1,1)
+    Label.BackgroundTransparency = 1
+    Label.TextColor3 = Settings.Color
+    Label.TextStrokeTransparency = 0.2
+    Label.Font = Enum.Font.GothamBold
+    Label.TextSize = 12
+    Label.Parent = Billboard
+
+    TrackedItems[Item] = {
+        Highlight = Highlight,
+        Billboard = Billboard,
+        Label = Label
+    }
+end
+
+local function RemoveItem(Item)
+    local Data = TrackedItems[Item]
+
+    if Data then
+        Data.Highlight:Destroy()
+        Data.Billboard:Destroy()
+        TrackedItems[Item] = nil
+    end
+end
+
+local function ScanItems()
+    for _,Item in ipairs(ItemFolder:GetChildren()) do
+        AddItem(Item)
+    end
+end
+
+ItemFolder.ChildAdded:Connect(function(Item)
+    task.wait(0.2)
+    AddItem(Item)
+end)
+
+ItemFolder.ChildRemoved:Connect(RemoveItem)
+
+RunService.RenderStepped:Connect(function()
+    local Character = Player.Character
+    local Root = Character and
+        Character:FindFirstChild("HumanoidRootPart")
+
+    for Item,Data in pairs(TrackedItems) do
+        if not Item.Parent then
+            RemoveItem(Item)
+            continue
+        end
+
+        local Part = GetPart(Item)
+
+        if not Part then
+            RemoveItem(Item)
+            continue
+        end
+
+        local Distance = Root and
+            (Part.Position-Root.Position).Magnitude or 0
+
+        local Visible = Settings.Enabled
+            and Distance <= Settings.MaxDistance
+
+        Data.Highlight.Enabled = Visible
+        Data.Billboard.Enabled = Visible
+
+        Data.Highlight.FillColor = Settings.Color
+        Data.Label.TextColor3 = Settings.Color
+
+        if Visible then
+            local Name = Settings.ShowName
+                and Item.Name or "ITEM"
+
+            local Dist = Settings.ShowDistance
+                and string.format(" | %.0f studs",Distance)
+                or ""
+
+            Data.Label.Text = Name..Dist
+        end
+    end
+end)
+
+_G.LastStopItemESP = {
+    Toggle = function(Value)
+        Settings.Enabled = Value
+        ScanItems()
+    end,
+
+    SetColor = function(Color)
+        Settings.Color = Color
+    end,
+
+    SetDistance = function(Value)
+        Settings.MaxDistance = Value
+    end
+}
+
+ScanItems()
+
+print("LAST STOP ITEM ESP READY")
